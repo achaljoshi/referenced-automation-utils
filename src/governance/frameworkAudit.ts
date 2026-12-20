@@ -75,6 +75,12 @@ export interface IgnoreRule {
 
 export interface AuditConfig {
   ignore?: IgnoreRule[];
+  /**
+   * Is this repo BDD-only (tests only as playwright-bdd features)? Default: decided by the package name
+   * (BDD_ONLY_PACKAGES). Set explicitly to override — `true` for a repo the family rule reaches later,
+   * `false` only with a recorded decision (the finding can also be accepted per-repo via `ignore`).
+   */
+  bddOnly?: boolean;
   /** Matches a requirement / story id in a test title, tag or annotation. */
   requirementPattern?: string;
   /** Phrases that must not appear in the docs (a retired procedure, an old command). */
@@ -605,6 +611,45 @@ function dependencyFindings(root: string, repo: string, pkg: PackageJson): Audit
   return findings;
 }
 
+/**
+ * The family rule (decided 2026-12-20): these packages have ONLY playwright-bdd tests. Plain Playwright
+ * specs (`tests/**`/*.spec.ts) are not allowed in them. referenced-automation-utils is NOT in the list on
+ * purpose: it is a pure utility repo imported by the others, and it is exempt.
+ * Support code is not a test: `tests/support/**` is excluded, as is a Playwright setup file
+ * (`tests/auth.setup.ts`, which is not a spec anyway). Generated BDD output lives in `.features-gen/`,
+ * outside `tests/`, so it is never counted.
+ */
+export const BDD_ONLY_PACKAGES = [
+  '@automation/referenced-automation-api',
+  '@automation/referenced-automation-ui',
+  '@automation/referenced-automation-sap',
+  '@automation/referenced-automation-sas',
+  '@automation/referenced-automation-ui-api',
+];
+
+export function bddOnlyFindings(root: string, repo: string, pkg: PackageJson, config: AuditConfig): AuditFinding[] {
+  const bddOnly = config.bddOnly ?? (pkg.name !== undefined && BDD_ONLY_PACKAGES.includes(pkg.name));
+  if (!bddOnly) return [];
+  const specs = walk(path.join(root, 'tests'), (f) => f.endsWith('.spec.ts'))
+    .map((f) => rel(root, f))
+    .filter((r) => !r.startsWith('tests/support/'))
+    .sort();
+  if (specs.length === 0) return [];
+  return [
+    {
+      rule: 'bdd-plain-spec',
+      severity: 'high',
+      repo,
+      title: `${specs.length} plain Playwright spec(s) in a BDD-only repo`,
+      detail:
+        'This repo has only playwright-bdd tests (family rule, 2026-12-20): convert each spec to a feature (see docs/BDD_CONVERSION.md in this repo for its category and target), or — during the transition only — accept this finding in .framework-audit.json with a reason and an expiry. referenced-automation-utils is exempt from the rule (pure utility repo).',
+      file: specs[0],
+      count: specs.length,
+      evidence: specs.slice(0, MAX_EVIDENCE),
+    },
+  ];
+}
+
 function installedVersion(root: string, name: string): string | undefined {
   return readJson<{ version?: string }>(path.join(root, 'node_modules', name, 'package.json'))?.version;
 }
@@ -1086,6 +1131,7 @@ export function auditRepo(ref: RepoRef, options: { run?: boolean; now?: Date; sh
   const findings: AuditFinding[] = [
     ...scanCode(root, codeFiles, ref.name),
     ...dependencyFindings(root, ref.name, pkg),
+    ...bddOnlyFindings(root, ref.name, pkg, config),
     ...tsconfigFindings(root, ref.name),
     ...governanceFindings(root, ref.name, pkg, now),
     ...pipelineFindings(root, ref.name, pkg, options.shared ?? ref.name.endsWith('-utils')),
