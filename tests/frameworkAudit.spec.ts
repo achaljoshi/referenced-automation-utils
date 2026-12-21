@@ -173,6 +173,58 @@ test.describe('dependencies and governance', () => {
   });
 });
 
+test.describe('bdd-only rule', () => {
+  const spec = "import { test } from '@playwright/test';\ntest('x', async () => {});";
+
+  test('a plain spec in a BDD-only package is a high finding; support files are not tests', () => {
+    const { ref } = repo({
+      'package.json': JSON.stringify({ name: '@automation/referenced-automation-api', scripts: {} }),
+      'package-lock.json': '{}',
+      'tests/a.spec.ts': spec,
+      'tests/generated/b.spec.ts': spec,
+      'tests/support/helper.spec.ts': spec,
+      'features/ok.feature': 'Feature: f\n  Scenario: s\n    Given x',
+    });
+    const r = auditRepo(ref, { now });
+    const finding = r.findings.find((f) => f.rule === 'bdd-plain-spec');
+    expect(finding?.severity).toBe('high');
+    expect(finding?.count).toBe(2);
+    expect(finding?.evidence).toEqual(['tests/a.spec.ts', 'tests/generated/b.spec.ts']);
+  });
+
+  test('utils itself is exempt, and a BDD-only repo with only features is not flagged', () => {
+    const utils = repo({
+      'package.json': JSON.stringify({ name: '@automation/referenced-automation-utils', scripts: {} }),
+      'package-lock.json': '{}',
+      'tests/a.spec.ts': spec,
+    });
+    expect(ids(auditRepo(utils.ref, { now }))).not.toContain('bdd-plain-spec');
+    const clean = repo({
+      'package.json': JSON.stringify({ name: '@automation/referenced-automation-ui', scripts: {} }),
+      'package-lock.json': '{}',
+      'features/ok.feature': 'Feature: f\n  Scenario: s\n    Given x',
+    });
+    expect(ids(auditRepo(clean.ref, { now }))).not.toContain('bdd-plain-spec');
+  });
+
+  test('the .framework-audit.json bddOnly flag overrides the package-name default both ways', () => {
+    const forced = repo({
+      'package.json': JSON.stringify({ name: 'some-other-package', scripts: {} }),
+      'package-lock.json': '{}',
+      '.framework-audit.json': JSON.stringify({ bddOnly: true }),
+      'tests/a.spec.ts': spec,
+    });
+    expect(ids(auditRepo(forced.ref, { now }))).toContain('bdd-plain-spec');
+    const optedOut = repo({
+      'package.json': JSON.stringify({ name: '@automation/referenced-automation-api', scripts: {} }),
+      'package-lock.json': '{}',
+      '.framework-audit.json': JSON.stringify({ bddOnly: false }),
+      'tests/a.spec.ts': spec,
+    });
+    expect(ids(auditRepo(optedOut.ref, { now }))).not.toContain('bdd-plain-spec');
+  });
+});
+
 test.describe('tsconfig', () => {
   test('moduleResolution node / node10 / classic is flagged (TypeScript 7 removed them); node16 is not', () => {
     const bad = repo({ 'tsconfig.json': '{\n  "compilerOptions": {\n    "module": "commonjs",\n    "moduleResolution": "node"\n  }\n}\n', 'sub/tsconfig.build.json': '{ "compilerOptions": { "moduleResolution": "node10" } }' });
