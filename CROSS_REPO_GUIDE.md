@@ -1,11 +1,11 @@
 # Cross-Repo Code Sharing Guide
 
-This is the one document that explains how the five `referenced-automation-*`
+This is the one document that explains how the six `referenced-automation-*`
 repos fit together, end to end: how code is shared between them, how to build
 and consume packages, how environment configuration works, how to use and
 override fixtures/methods, and everything else a new joiner needs to get
 productive. Each repo's own `README.md` documents *that repo's* features in
-depth - this guide is the map that ties all five together.
+depth - this guide is the map that ties all six together.
 
 If you only read one section, read [Build, package, consume: the day-to-day loop](#5-day-to-day-change-a-shared-package-upgrade-a-consumer)
 and [New joiner checklist](#16-new-joiner-checklist).
@@ -39,7 +39,8 @@ and [New joiner checklist](#16-new-joiner-checklist).
 | `referenced-automation-api` | Playwright-based API testing framework (`ApiClient`, auth strategies, pagination, response traversal) + API mocking tools (`MockServer`, `mockApiRoute`, record/replay). | `utils` |
 | `referenced-automation-ui` | Playwright UI testing framework (`actions`, fixtures, accessibility, device emulation). | `utils` |
 | `referenced-automation-sap` | SAP automation on Playwright: Fiori/UI5 helpers (`byControlId`, `waitForUI5Ready`) **and** classic SAP GUI - converts SAP GUI Scripting recordings (`.vbs`) into Playwright tests that wait for SAP by themselves. | `ui`, `utils` |
-| `referenced-automation-ui-api` | Demo/glue repo proving `ui` + `api` compose (shared login session, mocking a UI page's runtime API data). Not a publishable package. | `api`, `ui`, `utils` |
+| `referenced-automation-sas` | SAS automation: SAS command-line tools through a policy-guarded process driver, plus SAS desktop programs (Management Console, Enterprise Guide) driven on Windows through a PowerShell bridge - on other systems the suite runs against a built-in stand-in desktop. | `utils`, `api`, `ui` |
+| `referenced-automation-ui-api` | Demo/glue repo proving `ui` + `api` compose (shared login session, mocking a UI page's runtime API data). Not a publishable package. | `api`, `ui`, `utils`, `sap` |
 
 Dependency graph:
 
@@ -49,21 +50,37 @@ graph TD
     api[referenced-automation-api]
     ui[referenced-automation-ui]
     sap[referenced-automation-sap]
+    sas[referenced-automation-sas]
     uiapi[referenced-automation-ui-api]
 
     utils --> api
     utils --> ui
     ui --> sap
     utils --> sap
+    utils --> sas
+    api --> sas
+    ui --> sas
     api --> uiapi
     ui --> uiapi
     utils --> uiapi
+    sap --> uiapi
 ```
 
 This mirrors a Maven/Nexus multi-module setup, just with npm instead of Maven:
 `utils` is the equivalent of a shared `commons` artifact every other module
-depends on; `api`/`ui` are mid-level modules; `sap`/`ui-api` are leaf
-consumers.
+depends on; `api`/`ui` are mid-level modules; `sap`/`sas` are leaf
+consumers; `ui-api` is the final consumer of `utils` + `api` + `ui` + `sap`.
+
+**BDD-only state.** The five non-`utils` repos (`api`, `ui`, `sap`, `sas`,
+`ui-api`) are playwright-bdd-only: every test is a Gherkin scenario in a
+`.feature` file, generated into tests by `bddgen` - there are no plain
+Playwright `*.spec.ts` test files in them. Record-and-play / converter tools
+in those repos emit `.feature` files too, never plain specs. `utils` is
+exempt: it is a pure utility repo with no BDD of its own, and it hosts the
+framework audit gate that guards the rule - `src/governance/frameworkAudit.ts`
+(rule `bdd-plain-spec`, CLI `automation-framework-audit`, with a
+`--fail-on critical|high|medium|low` severity gate) fails a BDD repo that
+grows a plain spec again.
 
 ## 2. One-time machine setup
 
@@ -82,6 +99,7 @@ consumers.
   ├── referenced-automation-api/
   ├── referenced-automation-ui/
   ├── referenced-automation-sap/
+  ├── referenced-automation-sas/
   ├── referenced-automation-ui-api/
   └── shared-packages/          <- created by the build scripts, not checked out
   ```
@@ -104,7 +122,7 @@ consumers.
 
 On Windows, [`docs/SETUP_ALL_REPOS_WINDOWS.md`](docs/SETUP_ALL_REPOS_WINDOWS.md) is the complete step-by-step version of this section for all six repos (PowerShell commands, the order, the checks and the troubleshooting table).
 
-Clone the repo(s) you work in (all five if you want to change shared code):
+Clone the repo(s) you work in (all six if you want to change shared code):
 
 ```bash
 mkdir Projects && cd Projects
@@ -112,6 +130,7 @@ git clone <url>/referenced-automation-utils.git
 git clone <url>/referenced-automation-api.git
 git clone <url>/referenced-automation-ui.git
 git clone <url>/referenced-automation-sap.git
+git clone <url>/referenced-automation-sas.git
 git clone <url>/referenced-automation-ui-api.git
 ```
 
@@ -137,6 +156,7 @@ What each `setup.sh` does - the first step is always the registry:
 | `api` | Registry, then `npm ci` (`@automation/referenced-automation-utils` comes from the registry, at the version in `package.json`). No browser install. |
 | `ui` | Registry, `npm ci` (utils, api from the registry), then `npx playwright install --with-deps` (all 3 browsers) unless `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`. |
 | `sap` | Registry, `npm ci` (utils, ui from the registry), then `playwright install --with-deps chromium` only. |
+| `sas` | Registry, then `npm ci` (`@automation/referenced-automation-utils`, `-api` and `-ui` come from the registry, at the versions in `package.json`). No browser install (no test opens a browser). |
 | `ui-api` | Registry, `npm ci` (utils, api, ui, sap from the registry), then the full browser install. |
 
 If `NPM_REGISTRY_URL` is not set, the script says so and npm keeps the registry
@@ -150,7 +170,7 @@ clone if one is missing.
 
 ## 4. How cross-repo code sharing works
 
-The four shared repos (`utils`, `api`, `ui`, `sap`) are npm packages named
+The five shared repos (`utils`, `api`, `ui`, `sap`, `sas`) are npm packages named
 `@automation/referenced-automation-<name>`. A consuming repo lists them in
 `package.json` like any other dependency, **by version**:
 
@@ -168,7 +188,7 @@ one-line change (section 5). Everything below follows from that.
 ### 4.1 Publishing a package to the registry (JFrog Artifactory)
 
 A version has to be published before anyone can ask for it. In the repo that
-owns the package (`utils`, `api`, `ui` or `sap`):
+owns the package (`utils`, `api`, `ui`, `sap` or `sas`):
 
 1. **Registry URL:** the npm registry URL of your Artifactory, the same one as
    the `NPM_REGISTRY_URL` CI/CD variable. Not hard-coded anywhere; ask your
@@ -200,7 +220,7 @@ exactly what `npm publish` uploads. Publish that file with `npm publish <file>
 UI (the repository's **Deploy** action reads the name and version from the
 tarball), or give it to whoever manages the repository.
 
-**Order:** publish `utils` first, then `api` and `ui`, then `sap`, then use the
+**Order:** publish `utils` first, then `api` and `ui`, then `sap` and `sas`, then use the
 new versions in the repos that consume them. `ui-api` is `"private": true`, has
 no `create-package.sh` and is never published.
 
@@ -222,6 +242,9 @@ uploading the same files to the registry later.
 ./scripts/setup.sh --local        # Windows: scripts\setup.bat --local   (or USE_LOCAL_PACKAGES=1)
 ```
 
+Sibling `--local` setup follows dependency order - `utils` first, then
+`api`/`ui`, then `sap`/`sas`, and `ui-api` last (the Windows walk-through in
+`docs/SETUP_ALL_REPOS_WINDOWS.md` runs the six repos in exactly that order).
 It runs `create-package.sh --local` in each sibling this repo depends on
 (`--local` builds that sibling's own dependencies in turn, without needing the
 registry), keeps the `.tgz` files in `../shared-packages` (created if missing),
@@ -262,12 +285,12 @@ A walkthrough to prove the whole chain works from the registry, with no local ta
    ./scripts/publish-package.sh --dry-run     # check what would be uploaded
    ./scripts/publish-package.sh
    ```
-   Then the same two commands in `referenced-automation-api` and `referenced-automation-ui`, then `referenced-automation-sap`. The order matters because each publish builds the package with `npm ci`, which needs the packages it depends on to be in the registry already.
+   Then the same two commands in `referenced-automation-api` and `referenced-automation-ui`, then `referenced-automation-sap` and `referenced-automation-sas`. The order matters because each publish builds the package with `npm ci`, which needs the packages it depends on to be in the registry already.
 3. **Confirm they arrived:**
    ```bash
-   for p in utils api ui sap; do npm view @automation/referenced-automation-$p versions --registry "$NPM_REGISTRY_URL"; done
+   for p in utils api ui sap sas; do npm view @automation/referenced-automation-$p versions --registry "$NPM_REGISTRY_URL"; done
    ```
-4. **Install a consumer from the registry - no `--local`.** In `referenced-automation-ui-api` (it uses all four packages):
+4. **Install a consumer from the registry - no `--local`.** In `referenced-automation-ui-api` (it uses the `utils`, `api`, `ui` and `sap` packages):
    ```bash
    rm -rf node_modules
    ./scripts/setup.sh                          # Windows: scripts\setup.bat
@@ -326,7 +349,7 @@ git add package.json package-lock.json
   address and checksum (`resolved`, `integrity`) - commit that.
 - If the consumer is itself shared (`ui`, which `sap` and `ui-api` use),
   publish it, then repeat for the next level down:
-  `utils` -> `api`/`ui` -> `sap` -> `ui-api`.
+  `utils` -> `api`/`ui` -> `sap`/`sas` -> `ui-api`.
 
 **Trying a change before publishing:** use local generation (section 4.2) and
 test against it; publish when you are happy. In local mode, rebuild with
@@ -381,8 +404,8 @@ Every repo ships:
   (what it is for, where it is read from, valid values, default, required,
   secret, an example), safe to read, no secrets. Copy lines from it, don't
   rely on it being loaded at runtime (it isn't - `loadEnv()` never reads a
-  file literally named `.env.example`). A `tests/envDocs.spec.ts` in each repo
-  fails when the code and the file drift apart.
+  file literally named `.env.example`). A framework-compliance feature in
+  each BDD repo fails when the code and the file drift apart.
 - **`.env.local.example`** - the template for the secret file below.
 - **`.env.dev` / `.env.qa` / `.env.stage`** - real, committed, non-secret
   per-environment values (URLs, log level, feature toggles). These *are*
@@ -428,6 +451,10 @@ $env:ENV = "stage"; npx playwright test      # PowerShell; undo with Remove-Item
 
 **`sap`**: `LOG_LEVEL`, `HEADLESS`, `BASE_URL` (points at your Fiori launchpad).
 
+**`sas`**: `LOG_LEVEL` plus the `SAS_*` settings (tool directories, process
+timeouts, audit file, desktop/stand-in switches) - see `sas`'s own
+`.env.example`, which documents every one, and its README.
+
 **`ui-api`**: `LOG_LEVEL`, `HEADLESS`, `BASE_URL`, `API_BASE_URL` (its own
 tests spin up an in-process server and don't actually read these - they're
 the template a real hybrid UI+API project follows).
@@ -440,7 +467,7 @@ username, password, or connection string. Those always belong in whichever
 repo actually calls the client, read via that repo's own `loadEnv()`:
 
 ```ts
-// inside api/ui/sap/ui-api - never inside utils
+// inside api/ui/sap/sas/ui-api - never inside utils
 import { loadEnv, SftpClient } from '@automation/referenced-automation-utils';
 
 const env = loadEnv();
@@ -567,6 +594,22 @@ and two commands: `sap-vbs-to-playwright <recording.vbs|folder>` (recording -> s
 `sap-gui-doctor` (checks a Windows machine can drive SAP GUI). Tests that drive real SAP
 run only on Windows with SAP GUI installed and are *skipped* elsewhere. See
 `referenced-automation-sap`'s README, which also says what is and is not verified.
+
+### `@automation/referenced-automation-sas`
+
+```ts
+import {
+  sasTest,                                  // Playwright test + settings, run context, environment, safety policy and the process driver (sasProcess fixture)
+  desktopTest, desktopExpect,               // sasTest plus the desktop fixtures (Management Console / Enterprise Guide)
+  registerDesktopSteps,                     // Gherkin steps (playwright-bdd)
+} from '@automation/referenced-automation-sas';
+```
+
+`sas` drives SAS command-line tools through a policy-guarded process driver
+and, on Windows, the SAS desktop programs through a PowerShell bridge; on
+other systems its suite runs against a built-in stand-in desktop. See
+`referenced-automation-sas`'s README for the fixtures, the safety policy and
+what is and is not verified against real SAS.
 
 ### `referenced-automation-ui-api`
 
@@ -849,16 +892,22 @@ await playApiRecording(page, 'recordings/checkout.json', 'https://api.example.co
 ```
 
 See `referenced-automation-api`'s README ("Mocking" section) for full detail
-on each, and `referenced-automation-ui-api`'s `tests/mockedProfile.spec.ts`
+on each, and `referenced-automation-ui-api`'s mocked-profile feature
 for a real cross-repo example (`mockApiRoute` imported from `api` into a UI
 test).
 
 ## 12. Testing conventions
 
-- **Tags**: tests are tagged `@smoke` / `@regression` in their title, e.g.
-  `test('...', async () => {})` inside a `test.describe('... @smoke', ...)`.
-  Run a subset with `npm run test:smoke` / `npm run test:regression` (or
-  `npx playwright test --grep @smoke` directly) where those scripts exist.
+- **BDD only**: in the five non-`utils` repos every test is a Gherkin
+  scenario in a `.feature` file (playwright-bdd; `npm test` runs `bddgen`
+  first). Do not add plain Playwright `*.spec.ts` test files there - the
+  framework audit's `bdd-plain-spec` rule (in `utils`,
+  `src/governance/frameworkAudit.ts`) flags them. `utils` itself is exempt:
+  it is a pure utility repo and keeps its own plain test suite.
+- **Tags**: scenarios are tagged `@smoke` / `@regression` on the feature or
+  scenario line. Run a subset with `npm run test:smoke` /
+  `npm run test:regression` (or `npx playwright test --grep @smoke` directly,
+  after `bddgen`) where those scripts exist.
 - **Parallel vs. serial - a real gotcha.** Every repo's `playwright.config.ts`
   sets `fullyParallel: true`, meaning Playwright may run tests **within the
   same file** concurrently across workers, not just across files. This is
@@ -914,8 +963,11 @@ needed in CI). Stages:
 
 Set `NPM_REGISTRY_URL` as a CI/CD variable (Settings -> CI/CD -> Variables)
 and make sure the versions in `package.json` are published (section 4.1).
-`api`, `sap`, and `ui-api` carry their own `.gitlab-ci.yml` with the same
-shape.
+`api`, `sap`, `sas` and `ui-api` carry their own `.gitlab-ci.yml` with the
+same shape. The `sap` and `sas` pipelines also carry a manual framework
+audit job (`automation-framework-audit --fail-on high`): it exits non-zero
+on any high-or-above audit finding, including a plain spec reappearing in a
+BDD-only repo (`bdd-plain-spec`).
 
 ## 14. IDE setup
 
