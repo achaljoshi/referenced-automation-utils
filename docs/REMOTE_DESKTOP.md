@@ -69,7 +69,7 @@ flowchart LR
 
 - **The tests must be started from an interactive, logged-in desktop session** on the test machine. `mstsc` needs a desktop to show its window on: a Windows service, a scheduled task that runs without a desktop, or a Linux WorkSpace cannot launch it. (With `REMOTE_AGENT_START=startup` or `manual` you open the RDP window yourself, but the session that holds it still has to exist.)
 - **Keep that session connected while the tests run.** If you disconnect from the WorkSpace, or it locks and drops, the `mstsc` window - and with it the RDP link, the drive and the agent - goes away; requests then fail with `AGENT_STALE`.
-- Windows with `mstsc`, `cmdkey` and `subst` on the `PATH` (all standard). Node 18+.
+- Windows with `mstsc`, `cmdkey` and `subst` on the `PATH` (all standard). Node 20+.
 - A spare drive letter (`REMOTE_DRIVE_LETTER`, default `R`).
 - **The RDP link is nested**: it runs inside the WorkSpace's own session, from the WorkSpace to the RDP host. So the policies that matter are the **RDP host's** - drive redirection must be allowed there (GPO "Do not allow drive redirection" must not apply) and its `alternate shell` handling must work - not your laptop's. The redirected folder lives on the **WorkSpace's disk** (`REMOTE_SHARE_DIR`), not on your laptop. Whatever policy the WorkSpace itself has about running `mstsc` or `subst` applies as well.
 - A login on the RDP host that may use Remote Desktop, and a session that stays unlocked and connected (SAP GUI scripting only sees an interactive desktop; a locked or disconnected session breaks it). Minimising the RDP window is fine; closing it is not.

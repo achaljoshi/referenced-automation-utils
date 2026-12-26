@@ -52,7 +52,7 @@ done
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 mkdir -p "$WORK_DIR/shared-packages" "$OUT_DIR/packages" "$OUT_DIR/repos"
-rm -f "$OUT_DIR"/packages/*.tgz "$OUT_DIR"/repos/*.tar.gz "$OUT_DIR/SHA256SUMS.txt"
+rm -f "$OUT_DIR"/packages/*.tgz "$OUT_DIR"/packages/*.tgz.source "$OUT_DIR"/repos/*.tar.gz "$OUT_DIR/SHA256SUMS.txt"
 
 echo "== Archiving the repos (committed state) =="
 for name in "${REPOS[@]}"; do
@@ -67,12 +67,13 @@ for name in "${PACKAGES[@]}"; do
   echo "== Building the package referenced-automation-$name =="
   ( cd "$WORK_DIR/referenced-automation-$name" && ./scripts/create-package.sh --local ../shared-packages )
 done
-cp "$WORK_DIR"/shared-packages/*.tgz "$OUT_DIR/packages/"
+# .source says which source a package was built from: setup --local then knows it does not have to build it again
+cp "$WORK_DIR"/shared-packages/*.tgz "$WORK_DIR"/shared-packages/*.tgz.source "$OUT_DIR/packages/"
 
 cp docs/OFFLINE_BUNDLE.md "$OUT_DIR/README.md"
 
 if command -v sha256sum > /dev/null 2>&1; then SUM="sha256sum"; else SUM="shasum -a 256"; fi
-( cd "$OUT_DIR" && $SUM packages/*.tgz repos/*.tar.gz > SHA256SUMS.txt )
+( cd "$OUT_DIR" && $SUM packages/*.tgz packages/*.tgz.source repos/*.tar.gz > SHA256SUMS.txt )
 
 echo ""
 echo "== Offline bundle written to $OUT_DIR =="

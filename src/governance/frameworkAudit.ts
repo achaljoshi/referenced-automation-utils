@@ -340,7 +340,8 @@ const CODE_RULES: CodeRule[] = [
     scope: 'all',
     view: 'code',
     pattern: /\bforce\s*:\s*true\b/,
-    skip: (line) => /\b(?:rm|rmSync|rmdir|rmdirSync|unlink)\b/.test(line),
+    // not actions: deleting files, and closing a program (Playwright's own close() has no `force`)
+    skip: (line) => /\b(?:rm|rmSync|rmdir|rmdirSync|unlink)\b|\.close\(\s*\{/.test(line),
   },
   {
     id: 'assert-not-web-first',
@@ -654,6 +655,14 @@ function installedVersion(root: string, name: string): string | undefined {
   return readJson<{ version?: string }>(path.join(root, 'node_modules', name, 'package.json'))?.version;
 }
 
+/** Is there a file or folder this path prefix of an exception can apply to? */
+function matchesSomething(root: string, prefix: string): boolean {
+  const full = path.join(root, prefix);
+  if (fs.existsSync(full)) return true;
+  const folder = path.dirname(full);
+  return !prefix.endsWith('/') && fs.existsSync(folder) && fs.readdirSync(folder).some((name) => name.startsWith(path.basename(full)));
+}
+
 function governanceFindings(root: string, repo: string, pkg: PackageJson, now: Date): AuditFinding[] {
   const findings: AuditFinding[] = [];
   if (pkg.license === 'UNLICENSED')
@@ -711,6 +720,23 @@ function governanceFindings(root: string, repo: string, pkg: PackageJson, now: D
           file: 'audit-allowlist.json',
         });
     }
+  }
+  for (const file of ['.framework-audit.json', '.secretscan-allow.json']) {
+    const exceptions = readJson<{ ignore?: Array<{ path?: string }>; allow?: Array<{ path?: string }> }>(path.join(root, file));
+    const gone = [...(exceptions?.ignore ?? []), ...(exceptions?.allow ?? [])]
+      .map((entry) => entry.path)
+      .filter((prefix): prefix is string => Boolean(prefix) && !matchesSomething(root, prefix as string));
+    if (gone.length > 0)
+      findings.push({
+        rule: 'gov-exception-stale',
+        severity: 'low',
+        repo,
+        title: `${gone.length} exception(s) in ${file} for files that no longer exist`,
+        detail: 'The file moved or was deleted: the exception covers nothing, and what it covered is reported again under its new name.',
+        file,
+        count: gone.length,
+        evidence: [...new Set(gone)].slice(0, MAX_EVIDENCE),
+      });
   }
   const adrDir = path.join(root, 'docs', 'adr');
   if (fs.existsSync(adrDir)) {

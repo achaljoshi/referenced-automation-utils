@@ -36,7 +36,7 @@ offline-bundle/
    cd C:\work\automation
    Get-ChildItem C:\work\offline-bundle\repos\*.tar.gz | ForEach-Object { tar -xzf $_.FullName }
    mkdir shared-packages
-   Copy-Item C:\work\offline-bundle\packages\*.tgz shared-packages\
+   Copy-Item C:\work\offline-bundle\packages\* shared-packages\
    ```
 
    `tar` is part of Windows 10 and 11. You now have `referenced-automation-utils`, `-api`, `-ui`, `-sap`, `-sas`, `-ui-api` and `shared-packages` in `C:\work\automation`.

@@ -44,6 +44,9 @@ if not defined TARBALL (
   exit /b 1
 )
 move /y "%TARBALL%" "%OUT_DIR%\" >nul
+REM Lets setup --local see later whether this file still matches the source.
+node scripts\package-source.js write . "%OUT_DIR%\%TARBALL%"
+if errorlevel 1 exit /b 1
 
 echo.
 echo Package written to: %OUT_DIR%\%TARBALL%

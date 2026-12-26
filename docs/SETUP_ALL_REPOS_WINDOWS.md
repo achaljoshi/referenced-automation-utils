@@ -21,7 +21,7 @@ The tests in every repo run against stand-ins and local test servers that ship w
 
 | You need | Check with | Notes |
 |---|---|---|
-| Node.js 18 or newer | `node --version` | 22 or newer is best. |
+| Node.js 20 or newer | `node --version` | 22 or newer is best. |
 | npm | `npm --version` | Comes with Node. |
 | The npm registry your organisation uses | `npm config get registry` | Must print that registry, not an unrelated one. Third-party packages (Playwright, TypeScript, and so on) are downloaded from it during setup. |
 | Git | `git --version` | To clone the repos. |
@@ -106,11 +106,11 @@ cd C:\work\automation\referenced-automation-ui-api
 What each run does, in order:
 
 1. Checks that Node trusts the HTTPS certificates of the registry and, unless you skipped the browser download, of the Playwright host.
-2. With `--local`: makes sure each `@automation/*` package this repo depends on exists as a `.tgz` in `C:\work\automation\shared-packages`, building it from its sibling clone when it is missing, and installs those files. `package.json` and the lockfile do not change. Without `--local` (utils only): `npm ci`.
+2. With `--local`: makes sure each `@automation/*` package this repo depends on exists as a `.tgz` in `C:\work\automation\shared-packages`, building it from its sibling clone when it is missing or was built from other source than the clone has now, and installs those files. `package.json` and the lockfile do not change. Without `--local` (utils only): `npm ci`.
 3. Downloads the Playwright browsers, or skips that when `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
 4. Installs the VS Code extensions the repo recommends (see [step 8](#8-vs-code-step-navigation-in-feature-files)). A failure here never stops setup; add `--no-extensions` to skip it.
 
-It ends with `Setup complete. Try: npm test`. The first `--local` run in `sas` or `ui-api` is the slow one because it builds the packages it needs; later runs reuse them from `shared-packages` as long as the version matches the sibling clone.
+It ends with `Setup complete. Try: npm test`. The first `--local` run in `sas` or `ui-api` is the slow one because it builds the packages it needs; later runs reuse them from `shared-packages` until the source in the sibling clone changes, for example after a `git pull`.
 
 Do not run `npm ci` by hand in a repo you installed with `--local`: it removes the local packages. If you did, run `.\scripts\setup.bat --local` again.
 
@@ -152,7 +152,7 @@ Skip this unless you want the tests to talk to a real application, SAP or SAS sy
 - `.env.<ENV>` is committed and holds **no secrets**. Passwords and tokens go in `.env.<ENV>.local` (git-ignored; the template is `.env.local.example` or `.env.qa.local.example`, depending on the repo). Never commit that file and never paste a secret into a chat or an issue.
 - A value with `#`, `$` or spaces must be in double quotes, or it is silently cut: `SAP_PASSWORD="my#pass word"`.
 - In `sas`, use your own personal login only. The repo has a lockout guard so a wrong password does not lock an account; leave that guard in place.
-- Real-system tests are separate commands and are never part of `npm test`: `npm run test:real-smoke`, `npm run test:real-samples` and `npm run test:conformance` in `sas`, and `npm run test:sapgui` in `sap` (needs SAP GUI installed).
+- Real-system tests are separate commands and are never part of `npm test`: `npm run test:real-smoke`, `npm run test:real-samples` and `npm run test:conformance` in `sas`, and `npm run test:sapgui` in `sap` and `ui-api` (needs SAP GUI installed).
 
 ## 8. VS Code: step navigation in feature files
 
@@ -173,8 +173,7 @@ Without the `code` command on PATH, install `cucumberopen.cucumber-official` and
 | Run everything | `npm test` |
 | Only smoke tests | `npm run test:smoke` (ui, sap, sas, ui-api) |
 | Only regression tests | `npm run test:regression` (ui, sap, sas, ui-api) |
-| Only the `.feature` (BDD) tests | `npm run test:bdd` |
-| One test file (forward slashes) | `npx playwright test tests/dialogs.spec.ts` |
+| One feature file (forward slashes) | `npx playwright test features/dialogs.feature` |
 | One test by part of its title | `npx playwright test -g "a prompt is answered"` |
 | Watch it run | `npx playwright test --headed` |
 | A browser that is already installed | `$env:BROWSER = "msedge"; npx playwright test` |
@@ -206,7 +205,7 @@ That runs `npm ci` and gets each `@automation/*` package by the version in `pack
 | `Cannot find module '@automation/...'` after `npm ci` or `npm install` | `npm ci` (or a plain `npm install`) removed the locally installed packages. | `.\scripts\setup.bat --local` again. |
 | `npm error 404` or `E401` for a package | The registry does not have it, or npm is not allowed to read it. | Check `npm config get registry`; ask whoever runs the registry. These scripts do not sign in for you. |
 | Setup prints `the code command was not found` | VS Code's `bin` folder is not on PATH. | Harmless. Install the extensions by hand ([step 8](#8-vs-code-step-navigation-in-feature-files)). |
-| `No tests found` when you run one file | A backslash in the path. | Use forward slashes: `tests/dialogs.spec.ts`. |
+| `No tests found` when you run one file | A backslash in the path. | Use forward slashes: `features/dialogs.feature`. |
 | A new `.feature` file does nothing | `npx playwright test` skips `bddgen`. | `npm test`, or `npx bddgen` first. |
 | A setting "does not take" | A variable set in the shell wins over every `.env` file, and stays set for the whole window. | `Get-ChildItem Env:`, then `Remove-Item Env:NAME`. |
 | A browser test cannot start a browser | The download was skipped and `BROWSER` is not set. | `$env:BROWSER = "msedge"`. |

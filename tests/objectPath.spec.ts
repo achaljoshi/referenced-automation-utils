@@ -24,7 +24,7 @@ test.describe('objectPath', () => {
     expect(hasPath(sample, 'data.users[0].id')).toBe(true);
     expect(hasPath(sample, 'data.users[9].id')).toBe(false);
     expect(requirePath(sample, 'data.users[0].name')).toBe('Ada');
-    expect(() => requirePath(sample, 'data.users[9].name')).toThrow();
+    expect(() => requirePath(sample, 'data.users[9].name')).toThrow(/Expected path "data\.users\[9\]\.name"/);
   });
 
   test('setPath writes a nested value', () => {

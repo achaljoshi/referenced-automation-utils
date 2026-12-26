@@ -171,7 +171,7 @@ test.describe('SftpClient host key verification', () => {
     expect(error).toBeInstanceOf(AdapterError);
     expect(await impostor.healthCheck()).toBe(false);
     // and the real server saw no authenticated session from it: the client is simply not connected
-    await expect(impostor.list('/')).rejects.toThrow();
+    await expect(impostor.list('/')).rejects.toThrow(/connect/i);
   });
 
   test('a custom hostVerifier decides too, and receives the raw host key', async () => {
@@ -182,9 +182,9 @@ test.describe('SftpClient host key verification', () => {
     await accepting.close();
 
     const rejecting = new SftpClient();
-    await expect(rejecting.connect({ ...login(server), hostVerifier: () => false })).rejects.toThrow();
+    await expect(rejecting.connect({ ...login(server), hostVerifier: () => false })).rejects.toThrow(/connect failed/);
     // both checks must pass: a right fingerprint does not override a verifier that says no
-    await expect(rejecting.connect({ ...login(server), hostFingerprint: server.fingerprint, hostVerifier: () => false })).rejects.toThrow();
+    await expect(rejecting.connect({ ...login(server), hostFingerprint: server.fingerprint, hostVerifier: () => false })).rejects.toThrow(/connect failed/);
   });
 });
 

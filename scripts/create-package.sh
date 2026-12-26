@@ -39,6 +39,8 @@ npm run build
 # Lifecycle scripts (prepack, and sas's prebuild) print to standard output too: the tarball name is the LAST line.
 TARBALL="$(npm pack --silent | tail -n 1)"
 mv "$TARBALL" "$OUT_DIR/"
+# Lets setup --local see later whether this file still matches the source.
+node scripts/package-source.js write . "$OUT_DIR/$TARBALL"
 
 echo ""
 echo "Package written to: $(cd "$OUT_DIR" && pwd)/$TARBALL"

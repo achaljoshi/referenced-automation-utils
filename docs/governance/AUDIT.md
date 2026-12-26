@@ -9,14 +9,14 @@ Nothing runs by itself on a timer: you start it (below), read the report, and de
 
 ## Run it
 
-**One repo** (any of the five, from its own folder):
+**One repo** (any of the six, from its own folder):
 
 ```bash
 npm run audit            # automated checks + runs this repo's lint, typecheck, test and security
 npm run audit:quick      # automated checks only (seconds; does not run the gates)
 ```
 
-**All five repos at once, with the checks that compare repos** (Playwright / playwright-bdd versions, duplicated tests). From `referenced-automation-utils`, with the repos checked out next to each other:
+**All six repos at once, with the checks that compare repos** (Playwright / playwright-bdd versions, duplicated tests). From `referenced-automation-utils`, with the repos checked out next to each other:
 
 ```bash
 ./scripts/audit-family.sh            # PowerShell: .\scripts\audit-family.bat
@@ -41,7 +41,7 @@ Options of the command (`npm run framework-audit -- --help` inside `referenced-a
 | Traceability | share of tests and scenarios carrying a requirement id (`traceability`), `@smoke`/`@regression` tags (`tags`) |
 | Dependencies | tsconfig options TypeScript 7 removed (`tsconfig-removed-option`), `file:`/`.tgz` `@automation` dependencies (`dep-local-package`), unpinned `playwright-bdd` (`dep-bdd-not-pinned`), missing lockfile (`dep-no-lockfile`), version drift between repos (`family-version-drift`) |
 | BDD-only | plain Playwright specs in a BDD-only repo (`bdd-plain-spec`) — the five `@automation/referenced-automation-*` packages other than utils must have only playwright-bdd tests; `tests/support/**` is not a test and is excluded. utils itself is exempt (pure utility repo). A repo can override with `bddOnly` in `.framework-audit.json`, and during the BDD conversion the finding can be accepted per repo with `ignore` + an expiry (see `docs/BDD_AUDIT_RULE.md`) |
-| Governance | CODEOWNERS (`gov-codeowners`), accepted advisories without owner / expired / expiring (`gov-allowlist-*`), unapproved ADRs (`gov-adr-approval`), licence (`gov-licence`) |
+| Governance | CODEOWNERS (`gov-codeowners`), accepted advisories without owner / expired / expiring (`gov-allowlist-*`), exceptions for files that no longer exist (`gov-exception-stale`), unapproved ADRs (`gov-adr-approval`), licence (`gov-licence`) |
 | Pipeline | no pipeline (`ci-missing`), security job that cannot block (`ci-security-nonblocking`), no typecheck step (`ci-no-typecheck`), features never generated (`ci-bdd-not-generated`), image vs Playwright version (`ci-image-mismatch`), shared template not used (`ci-no-shared-template`) |
 | Docs | broken links and anchors (`doc-broken-link`), retired procedures still described (`doc-stale-phrase`), README image differs from the pipeline's (`doc-image-mismatch`) |
 | Duplication | the same test file in several repos (`family-duplicated-tests`) |

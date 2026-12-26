@@ -84,8 +84,8 @@ grows a plain spec again.
 
 ## 2. One-time machine setup
 
-- **Node.js** ≥ 18, **npm** ≥ current LTS (any repo's `package.json` sets
-  `"engines": { "node": ">=18" }`). You may see an `EBADENGINE` warning about
+- **Node.js** ≥ 20, **npm** ≥ current LTS (any repo's `package.json` sets
+  `"engines": { "node": ">=20" }`; Playwright needs it). You may see an `EBADENGINE` warning about
   `eslint-visitor-keys` wanting a newer Node - this is cosmetic and safe to
   ignore.
 - **Sibling checkout layout (for local mode and for working across repos).**
@@ -955,8 +955,8 @@ needed in CI). Stages:
    registry in the `NPM_REGISTRY_URL` CI/CD variable - the jobs run
    `npm config set registry` first and clone nothing), `npm run build`,
    `npm run lint`.
-2. **test** - a `chromium`/`firefox`/`webkit` matrix, plus a separate
-   accessibility job (`tests/accessibility.spec.ts`). Publishes JUnit +
+2. **test** - one job that runs every scenario, the accessibility ones
+   (`@a11y`) included. Publishes JUnit +
    Allure results + `test-results`/`playwright-report`/`logs` as artifacts.
 3. **report** - generates the Allure HTML report and publishes it to GitLab
    Pages, only on the default branch.
@@ -1034,7 +1034,7 @@ Every repo ships the same baseline:
 
 ## 16. New joiner checklist
 
-- [ ] Node ≥ 18 and npm installed; `npm config get registry` points at your
+- [ ] Node ≥ 20 and npm installed; `npm config get registry` points at your
       org's registry (`NPM_REGISTRY_URL` is set; `setup.sh` runs the
       `npm config set registry` for you).
 - [ ] `NPM_REGISTRY_URL` set, and `./scripts/setup.sh` (or `.bat`) run in each

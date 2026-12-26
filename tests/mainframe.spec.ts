@@ -177,7 +177,7 @@ test.describe('S3270Transport over a real process speaking the s3270 line protoc
 
   test('a command the emulator never answers times out', async () => {
     const transport = start({ S3270_HANG: 'Home' }, { requestTimeoutMs: 300 });
-    await transport.request('Connect(h:23)');
+    await transport.request('Connect(h:23)', { timeoutMs: 10_000 });
     const error = (await transport.request('Home').catch((e: unknown) => e)) as mainframe.Tn3270Error;
     expect(error.code).toBe('TIMEOUT');
     expect(error.message).toContain('no reply to "Home" within 300ms');

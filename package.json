@@ -17,7 +17,7 @@
     "agent"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -50,7 +50,7 @@
     "imapflow": "^1.0.181",
     "js-yaml": "^4.1.0",
     "lodash": "^4.18.1",
-    "mailparser": "^3.7.2",
+    "mailparser": "^3.15.14",
     "nodemailer": "^10.0.15",
     "smtp-server": "^3.19.3",
     "ssh2": "^1.17.0",
@@ -61,6 +61,7 @@
     "better-sqlite3": "^11.8.1"
   },
   "overrides": {
+    "unzipper": "^0.12.5",
     "uuid": "^11.1.1"
   },
   "devDependencies": {

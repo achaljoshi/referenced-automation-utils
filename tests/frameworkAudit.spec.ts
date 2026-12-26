@@ -74,6 +74,7 @@ test.describe('code rules', () => {
         '  await page.waitForTimeout(3000);',
         '`;',
         'await fs.promises.rm(dir, { recursive: true, force: true });',
+        'await app.close({ force: true, timeoutMs: 200 });',
         "test.skip(process.platform === 'win32', 'unix only');",
         "server.listen(0, '127.0.0.1');",
         "test('ok', async () => {});",
@@ -168,6 +169,13 @@ test.describe('dependencies and governance', () => {
     });
     const r = auditRepo(ref, { now });
     expect(ids(r)).toEqual(expect.arrayContaining(['gov-codeowners', 'gov-allowlist-owner', 'gov-allowlist-expired', 'gov-allowlist-expiring', 'gov-adr-approval']));
+    const exceptions = repo({
+      'features/steps/kept.ts': '',
+      '.framework-audit.json': JSON.stringify({ ignore: [{ rule: 'x', path: 'tests/moved.spec.ts', reason: 'r' }, { rule: 'x', path: 'features/', reason: 'r' }, { rule: 'x', reason: 'whole repo' }] }),
+      '.secretscan-allow.json': JSON.stringify({ allow: [{ rule: 'x', path: 'features/steps/ke', reason: 'a prefix of a file name' }] }),
+    });
+    const stale = auditRepo(exceptions.ref, { now }).findings.filter((f) => f.rule === 'gov-exception-stale');
+    expect(stale.map((f) => [f.file, f.evidence])).toEqual([['.framework-audit.json', ['tests/moved.spec.ts']]]);
     const withOwners = repo({ CODEOWNERS: '* @team' });
     expect(ids(auditRepo(withOwners.ref, { now }))).not.toContain('gov-codeowners');
   });

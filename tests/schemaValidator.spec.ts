@@ -65,7 +65,7 @@ test.describe('validateSchema', () => {
   });
 
   test('a schema that is not valid JSON Schema throws; validating with an array or boolean schema works', () => {
-    expect(() => validateSchema({}, { type: 'strng' })).toThrow();
+    expect(() => validateSchema({}, { type: 'strng' })).toThrow(/schema is invalid/);
     expect(validateSchema([1, 2], { type: 'array', items: { type: 'integer' }, minItems: 2 }).valid).toBe(true);
     expect(validateSchema([1, 'x'], { type: 'array', items: { type: 'integer' } }).errorsText).toContain('/1 must be integer');
     expect(validateSchema(1, true).valid).toBe(true);
