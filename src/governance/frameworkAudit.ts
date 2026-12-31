@@ -77,8 +77,11 @@ export interface AuditConfig {
   ignore?: IgnoreRule[];
   /**
    * Is this repo BDD-only (tests only as playwright-bdd features)? Default: decided by the package name
-   * (BDD_ONLY_PACKAGES). Set explicitly to override — `true` for a repo the family rule reaches later,
-   * `false` only with a recorded decision (the finding can also be accepted per-repo via `ignore`).
+   * (BDD_ONLY_PACKAGES — the consumer repos api, ui, ui-api). The utility repos (utils, sap, sas) declare
+   * `false` explicitly in their .framework-audit.json (family architecture, corrected 2026-12-29: utility
+   * repos hold functions + plain unit tests; features live only in the consumer repos). Set explicitly to
+   * override — `true` for a repo the family rule reaches later, `false` only with a recorded decision
+   * (the finding can also be accepted per-repo via `ignore`).
    */
   bddOnly?: boolean;
   /** Matches a requirement / story id in a test title, tag or annotation. */
@@ -613,9 +616,13 @@ function dependencyFindings(root: string, repo: string, pkg: PackageJson): Audit
 }
 
 /**
- * The family rule (decided 2026-12-20): these packages have ONLY playwright-bdd tests. Plain Playwright
- * specs (`tests/**`/*.spec.ts) are not allowed in them. referenced-automation-utils is NOT in the list on
- * purpose: it is a pure utility repo imported by the others, and it is exempt.
+ * The family rule (decided 2026-12-20, scope corrected 2026-12-29): the consumer packages have ONLY
+ * playwright-bdd tests. Plain Playwright specs under `tests/` are not allowed in them.
+ * The utility repos — referenced-automation-utils, -sap and -sas — are NOT in the list on purpose:
+ * they hold each system's functions plus plain unit tests for them, and BDD features live only in the
+ * consumer repos (SAP/SAS behaviour scenarios live in ui-api, the consumer that has ui + api + the
+ * utility packages together). The utility repos also declare `"bddOnly": false` explicitly in their
+ * .framework-audit.json, so their exemption is a per-repo declaration, not just this default.
  * Support code is not a test: `tests/support/**` is excluded, as is a Playwright setup file
  * (`tests/auth.setup.ts`, which is not a spec anyway). Generated BDD output lives in `.features-gen/`,
  * outside `tests/`, so it is never counted.
@@ -623,8 +630,6 @@ function dependencyFindings(root: string, repo: string, pkg: PackageJson): Audit
 export const BDD_ONLY_PACKAGES = [
   '@automation/referenced-automation-api',
   '@automation/referenced-automation-ui',
-  '@automation/referenced-automation-sap',
-  '@automation/referenced-automation-sas',
   '@automation/referenced-automation-ui-api',
 ];
 
@@ -643,7 +648,7 @@ export function bddOnlyFindings(root: string, repo: string, pkg: PackageJson, co
       repo,
       title: `${specs.length} plain Playwright spec(s) in a BDD-only repo`,
       detail:
-        'This repo has only playwright-bdd tests (family rule, 2026-12-20): convert each spec to a feature (see docs/BDD_CONVERSION.md in this repo for its category and target), or — during the transition only — accept this finding in .framework-audit.json with a reason and an expiry. referenced-automation-utils is exempt from the rule (pure utility repo).',
+        'This repo has only playwright-bdd tests (family rule, 2026-12-20; scope corrected 2026-12-29): convert each spec to a feature (see docs/BDD_CONVERSION.md in this repo for its category and target), or — during the transition only — accept this finding in .framework-audit.json with a reason and an expiry. The utility repos (referenced-automation-utils, -sap, -sas) are exempt from the rule: they hold functions and plain unit tests, and declare "bddOnly": false in their .framework-audit.json.',
       file: specs[0],
       count: specs.length,
       evidence: specs.slice(0, MAX_EVIDENCE),
