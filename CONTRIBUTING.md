@@ -14,15 +14,17 @@ On Windows: Windows PowerShell 5.1 has no `&&` (PowerShell 7 and cmd.exe do) - r
 
 Update `CHANGELOG.md`. This repo is in the chain `utils` -> `api`/`ui` -> `sap` -> `ui-api`: a change here is released as a new version (`./scripts/publish-package.sh`, see the README: "Publishing a package to the registry") and every repo above it moves to that version in its `package.json` (README: "Upgrading a package") and is re-tested.
 
-## BDD-only tests (family rule, decided 2026-12-20) — this repo is exempt
+## Utility repo: functions + unit tests (family rule, corrected 2026-12-29)
 
-The other five repos in the `referenced-automation-*` family (`api`, `ui`, `sap`, `sas`,
-`ui-api`) must have **only playwright-bdd tests** — no plain Playwright `*.spec.ts` tests.
-**This repo, `referenced-automation-utils`, is exempt**: it is a pure utility repo imported
-into the other projects, and its tests stay as plain specs. Do not add playwright-bdd here
-and do not convert its specs.
+This repo is one of the three **utility repos** in the `referenced-automation-*` family
+(`utils`, `sap`, `sas`): it holds functions that the consumer repos import. **BDD
+features live only in the consumer repos** (`api`, `ui`, `ui-api`), which must have
+**only playwright-bdd tests** — no plain Playwright `*.spec.ts` tests; SAP/SAS
+behaviour scenarios live in `ui-api` only. **This repo is a utility repo**: its tests
+stay as plain specs. Do not add playwright-bdd here and do not convert its specs.
+Its exemption is declared explicitly (`"bddOnly": false` in `.framework-audit.json`).
 
 This repo's part in the rule is enforcement: the family framework audit that lives here
-(`automation-framework-audit`) is where a "plain spec found in a BDD-only repo" check
-belongs, so the rule is implemented once and shared, instead of once per repo. See
-`docs/BDD_AUDIT_RULE.md` for the Phase 0 status of that check.
+(`automation-framework-audit`) is where the "plain spec found in a BDD-only repo" check
+(rule `bdd-plain-spec`) belongs, so the rule is implemented once and shared, instead of
+once per repo. See `docs/BDD_AUDIT_RULE.md` for the rule's scope and history.
