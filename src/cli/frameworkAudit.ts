@@ -30,7 +30,7 @@ const USAGE = `automation-framework-audit - the fortnightly framework audit, the
 
 What it checks: hard waits, test.only / skips, force: true, non-web-first assertions, brittle locators, servers
 listening on all interfaces, requirement traceability and tags, local-file @automation dependencies, lockfile,
-playwright-bdd pinning, plain Playwright specs in a BDD-only repo (bdd-plain-spec; utils itself is exempt),
+playwright-bdd pinning, plain Playwright specs in a BDD-only repo (bdd-plain-spec; the utility repos utils, sap and sas are exempt),
 CODEOWNERS, accepted-advisory owners and expiry, pipeline gaps (non-blocking security job,
 no typecheck, features never generated, image/doc mismatches), broken doc links and retired procedures, version drift
 and duplicated tests across repos. Exceptions go in .framework-audit.json with a reason; see docs/governance/AUDIT.md.

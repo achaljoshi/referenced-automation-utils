@@ -71,16 +71,26 @@ This mirrors a Maven/Nexus multi-module setup, just with npm instead of Maven:
 depends on; `api`/`ui` are mid-level modules; `sap`/`sas` are leaf
 consumers; `ui-api` is the final consumer of `utils` + `api` + `ui` + `sap`.
 
-**BDD-only state.** The five non-`utils` repos (`api`, `ui`, `sap`, `sas`,
-`ui-api`) are playwright-bdd-only: every test is a Gherkin scenario in a
-`.feature` file, generated into tests by `bddgen` - there are no plain
-Playwright `*.spec.ts` test files in them. Record-and-play / converter tools
-in those repos emit `.feature` files too, never plain specs. `utils` is
-exempt: it is a pure utility repo with no BDD of its own, and it hosts the
-framework audit gate that guards the rule - `src/governance/frameworkAudit.ts`
+**Utility vs consumer repos (family architecture, corrected 2026-12-29).**
+The family splits in two. The **utility repos** - `utils`, `sap` and `sas` -
+hold each system's functions (shared helpers; SAP automation; SAS automation)
+and test them with plain Playwright `*.spec.ts` unit tests; they have no BDD
+of their own. The **consumer repos** - `api`, `ui` and `ui-api` - are
+playwright-bdd-only: every test is a Gherkin scenario in a `.feature` file,
+generated into tests by `bddgen`, and there are no plain `*.spec.ts` test
+files in them. Record-and-play / converter tools in the consumer repos emit
+`.feature` files too, never plain specs (the converters in `sap`/`sas` also
+emit `.feature` files - that is their product, for consumers to run). SAP and
+SAS behaviour scenarios live only in `ui-api` (the SAS ones under
+`features/sas/`, the SAP ones as the `sap-*.feature` / order-to-cash
+features, steps importing the `sap`/`sas` packages): a consumer of
+`sap`/`sas` necessarily has `ui` + `api` too, and hosting the features in
+`api` or `ui` would create dependency cycles. `utils` hosts the framework
+audit gate that guards the rule - `src/governance/frameworkAudit.ts`
 (rule `bdd-plain-spec`, CLI `automation-framework-audit`, with a
-`--fail-on critical|high|medium|low` severity gate) fails a BDD repo that
-grows a plain spec again.
+`--fail-on critical|high|medium|low` severity gate) fails a consumer repo
+that grows a plain spec again; the utility repos declare their exemption
+explicitly (`"bddOnly": false` in `.framework-audit.json`).
 
 ## 2. One-time machine setup
 
@@ -404,8 +414,9 @@ Every repo ships:
   (what it is for, where it is read from, valid values, default, required,
   secret, an example), safe to read, no secrets. Copy lines from it, don't
   rely on it being loaded at runtime (it isn't - `loadEnv()` never reads a
-  file literally named `.env.example`). A framework-compliance feature in
-  each BDD repo fails when the code and the file drift apart.
+  file literally named `.env.example`). A framework-compliance check in
+  each repo (a feature in the consumer repos, a spec in the utility repos)
+  fails when the code and the file drift apart.
 - **`.env.local.example`** - the template for the secret file below.
 - **`.env.dev` / `.env.qa` / `.env.stage`** - real, committed, non-secret
   per-environment values (URLs, log level, feature toggles). These *are*

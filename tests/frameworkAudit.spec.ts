@@ -215,6 +215,44 @@ test.describe('bdd-only rule', () => {
     expect(ids(auditRepo(clean.ref, { now }))).not.toContain('bdd-plain-spec');
   });
 
+  test('the utility repos sap and sas are exempt by default (2026-12-29 rescope): plain specs are their unit tests', () => {
+    for (const name of ['@automation/referenced-automation-sap', '@automation/referenced-automation-sas']) {
+      const utility = repo({
+        'package.json': JSON.stringify({ name, scripts: {} }),
+        'package-lock.json': '{}',
+        'tests/a.spec.ts': spec,
+        'tests/deep/b.spec.ts': spec,
+      });
+      expect(ids(auditRepo(utility.ref, { now }))).not.toContain('bdd-plain-spec');
+    }
+    // The consumer repos stay governed by the same default list.
+    for (const name of ['@automation/referenced-automation-api', '@automation/referenced-automation-ui-api']) {
+      const consumer = repo({
+        'package.json': JSON.stringify({ name, scripts: {} }),
+        'package-lock.json': '{}',
+        'tests/a.spec.ts': spec,
+      });
+      expect(ids(auditRepo(consumer.ref, { now }))).toContain('bdd-plain-spec');
+    }
+  });
+
+  test('a utility repo declares its exemption explicitly with "bddOnly": false; "bddOnly": true would govern it again', () => {
+    const declared = repo({
+      'package.json': JSON.stringify({ name: '@automation/referenced-automation-sap', scripts: {} }),
+      'package-lock.json': '{}',
+      '.framework-audit.json': JSON.stringify({ bddOnly: false }),
+      'tests/a.spec.ts': spec,
+    });
+    expect(ids(auditRepo(declared.ref, { now }))).not.toContain('bdd-plain-spec');
+    const forced = repo({
+      'package.json': JSON.stringify({ name: '@automation/referenced-automation-sas', scripts: {} }),
+      'package-lock.json': '{}',
+      '.framework-audit.json': JSON.stringify({ bddOnly: true }),
+      'tests/a.spec.ts': spec,
+    });
+    expect(ids(auditRepo(forced.ref, { now }))).toContain('bdd-plain-spec');
+  });
+
   test('the .framework-audit.json bddOnly flag overrides the package-name default both ways', () => {
     const forced = repo({
       'package.json': JSON.stringify({ name: 'some-other-package', scripts: {} }),
